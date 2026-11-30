@@ -544,8 +544,13 @@ function setupEntrega(){
   ent = Array.isArray(G.entrega) ? G.entrega : [];
   $('trocarEnt').classList.toggle('hidden', !ent.length);
   if (!ent.length) { modo('sel'); return; }
-  $('btnZip').href = G.entregaPasta || '#';
-  $('entDica').textContent = 'Abre a pasta no Google Drive. Lá, toque nos três pontinhos (⋮) e em "Fazer download" para baixar tudo num arquivo só.';
+  if (G.entregaZip) {
+    $('btnZip').href = `https://drive.usercontent.google.com/download?id=${G.entregaZip}&export=download&confirm=t`;
+    $('entDica').textContent = 'Baixa um arquivo .zip com todas as fotos. Depois é só tocar no arquivo baixado para abrir as fotos (no iPhone, pelo app Arquivos).';
+  } else {
+    $('btnZip').href = G.entregaPasta || '#';
+    $('entDica').textContent = 'Abre a pasta no Google Drive. Lá, toque nos três pontinhos (⋮) e em "Fazer download" para baixar tudo num arquivo só.';
+  }
   $('gridEnt').innerHTML = ent.map((f,i)=>`<div class="ph" data-e="${i}">
       <img src="${thumb(f,500)}" data-alt="${f.id?thumbAlt(f,500):''}" alt="" loading="lazy" onload="this.classList.add('ok')" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}">
       <a class="down" href="${baixarUrl(f)}" target="_blank" rel="noopener" aria-label="Baixar foto">⬇︎</a>
