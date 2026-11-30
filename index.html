@@ -71,6 +71,15 @@ header p{color:var(--soft);font-size:14px;max-width:460px;margin:0 auto;line-hei
 .pay .btn.wa{background:#25a35a}
 .pay textarea{position:absolute;left:-9999px}
 .done .pagar{margin-top:10px;background:#3e5f47;color:#fff;border-radius:10px;padding:10px 14px;font-weight:600;font-size:14px}
+.ent-top{max-width:480px;margin:0 auto 14px;padding:0 16px;text-align:center}
+.ent-dica{font-size:13px;color:var(--soft);line-height:1.5;margin-top:8px}
+a.btn{display:inline-block;text-decoration:none;text-align:center}
+.btn.full{width:100%}
+.ph .down{position:absolute;right:4px;bottom:4px;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.9);display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.15);color:var(--ink);font-size:16px;text-decoration:none}
+.trocar{text-align:center;margin:18px 16px 24px}
+.trocar button:not(.btn){color:var(--accent);text-decoration:underline;font-size:14px}
+#trocarEnt{max-width:480px;margin:0 auto 14px;padding:0 16px}
+.lb a.fav{text-decoration:none}
 .saved{font-size:12px;color:var(--soft);text-align:center;height:16px;margin-bottom:6px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 4px;max-width:1100px;margin:0 auto}
 @media(min-width:700px){.grid{grid-template-columns:repeat(5,1fr);gap:8px;padding:0 16px}}
@@ -158,8 +167,21 @@ header p{color:var(--soft);font-size:14px;max-width:460px;margin:0 auto;line-hei
   <header>
     <div class="studio" id="hStudio">Jess Ferreira Fotografia</div>
     <h1 id="hNome"></h1>
-    <p>Toque no coração das fotos que você mais amou. Toque na foto para vê-la grande e deixar um comentário.</p>
+    <p id="hDesc">Toque no coração das fotos que você mais amou. Toque na foto para vê-la grande e deixar um comentário.</p>
   </header>
+
+  <!-- FOTOS PRONTAS (download) -->
+  <div id="entView" class="hidden">
+    <div class="ent-top">
+      <a class="btn full" id="btnZip" target="_blank" rel="noopener">Baixar todas as fotos</a>
+      <p class="ent-dica" id="entDica"></p>
+    </div>
+    <div class="grid" id="gridEnt"></div>
+    <div class="trocar"><button id="verSel">Ver minha seleção</button></div>
+  </div>
+
+  <div id="selView">
+  <div class="trocar hidden" id="trocarEnt"><button class="btn full" id="verEnt">Suas fotos estão prontas · Baixar</button></div>
   <div class="done hidden" id="done"></div>
   <div class="tabs">
     <button data-f="all" class="on">Todas (<span id="nAll">0</span>)</button>
@@ -177,7 +199,21 @@ header p{color:var(--soft);font-size:14px;max-width:460px;margin:0 auto;line-hei
     </div>
     <button class="btn" id="mainBtn">Finalizar</button>
   </div>
+  </div>
 </section>
+
+<div class="lb" id="lb2">
+  <div class="top"><span id="lb2Name"></span><button id="lb2Close" aria-label="Fechar">×</button></div>
+  <div class="stage">
+    <button class="nav prev" id="lb2Prev" aria-label="Anterior">‹</button>
+    <img id="lb2Img" alt="">
+    <button class="nav next" id="lb2Next" aria-label="Próxima">›</button>
+  </div>
+  <div class="bottom">
+    <a class="fav" id="lb2Down" target="_blank" rel="noopener">⬇︎ Baixar esta foto</a>
+    <p class="ent-dica" style="color:#a99d94;margin:0">No celular, se a foto abrir em vez de baixar, toque nela e segure para salvar.</p>
+  </div>
+</div>
 
 <div class="lb" id="lb">
   <div class="top"><span id="lbName"></span><button id="lbClose" aria-label="Fechar">×</button></div>
@@ -291,7 +327,7 @@ async function entrar(){
     $('hStudio').textContent = G.estudio || 'Jess Ferreira Fotografia';
     document.title = `Seleção · ${G.nome}`;
     $('nAll').textContent = G.fotos.length;
-    show('app'); render();
+    show('app'); render(); setupEntrega();
   } catch(err){
     try { sessionStorage.removeItem('senha_'+CODIGO); } catch(e){}
     if (!params.get('c') && !DEMO) CODIGO = '';
@@ -493,6 +529,56 @@ async function enviar(){
   }
 }
 
+// ================= fotos prontas (download) =================
+const baixarUrl = f => f.src || `https://drive.google.com/uc?export=download&id=${f.id}`;
+const descSel = $('hDesc').textContent;
+let ent = [], entCur = 0, registrado = false;
+function registrar(){ if (registrado) return; registrado = true; api('baixou').catch(()=>{}); }
+function modo(m){
+  const e = m === 'ent';
+  $('entView').classList.toggle('hidden', !e);
+  $('selView').classList.toggle('hidden', e);
+  $('hDesc').textContent = e ? `Suas ${ent.length} fotos estão prontas 💛 Toque em uma foto para ver grande, ou baixe todas de uma vez.` : descSel;
+  window.scrollTo(0, 0);
+}
+function setupEntrega(){
+  ent = Array.isArray(G.entrega) ? G.entrega : [];
+  $('trocarEnt').classList.toggle('hidden', !ent.length);
+  if (!ent.length) { modo('sel'); return; }
+  $('btnZip').href = G.entregaPasta || '#';
+  $('entDica').textContent = 'Abre a pasta no Google Drive. Lá, toque nos três pontinhos (⋮) e em "Fazer download" para baixar tudo num arquivo só.';
+  $('gridEnt').innerHTML = ent.map((f,i)=>`<div class="ph" data-e="${i}">
+      <img src="${thumb(f,500)}" data-alt="${f.id?thumbAlt(f,500):''}" alt="" loading="lazy" onload="this.classList.add('ok')" onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}">
+      <a class="down" href="${baixarUrl(f)}" target="_blank" rel="noopener" aria-label="Baixar foto">⬇︎</a>
+    </div>`).join('');
+  modo('ent');
+}
+$('btnZip').addEventListener('click', registrar);
+$('verSel').onclick = () => { modo('sel'); render(); };
+$('verEnt').onclick = () => modo('ent');
+$('gridEnt').addEventListener('click', e=>{
+  if (e.target.closest('.down')) { registrar(); return; }
+  const ph = e.target.closest('.ph'); if (ph) abrirEnt(+ph.dataset.e);
+});
+const lb2 = $('lb2'), lb2Img = $('lb2Img');
+function abrirEnt(i){ entCur = i; lb2.classList.add('open'); pintarEnt(); }
+function pintarEnt(){
+  const f = ent[entCur];
+  lb2Img.dataset.alt = f.id ? thumbAlt(f,1600) : '';
+  lb2Img.onerror = ()=>{ if(lb2Img.dataset.alt){ lb2Img.src=lb2Img.dataset.alt; lb2Img.dataset.alt=''; } };
+  lb2Img.src = thumb(f,1600);
+  $('lb2Name').textContent = `${rotulo(f.nome)} · ${entCur+1} de ${ent.length}`;
+  $('lb2Down').href = baixarUrl(f);
+}
+const passoEnt = d => { entCur = (entCur + d + ent.length) % ent.length; pintarEnt(); };
+$('lb2Prev').onclick = () => passoEnt(-1);
+$('lb2Next').onclick = () => passoEnt(1);
+$('lb2Close').onclick = () => lb2.classList.remove('open');
+$('lb2Down').addEventListener('click', registrar);
+let tx2 = null;
+lb2.addEventListener('touchstart', e=>{ tx2 = e.touches[0].clientX }, {passive:true});
+lb2.addEventListener('touchend', e=>{ if(tx2===null) return; const dx=e.changedTouches[0].clientX-tx2; if(Math.abs(dx)>50) passoEnt(dx<0?1:-1); tx2=null; });
+
 // ================= pagamento (Pix) =================
 function crc16(s){ let c=0xFFFF; for (let i=0;i<s.length;i++){ c^=s.charCodeAt(i)<<8; for(let j=0;j<8;j++) c = (c&0x8000) ? ((c<<1)^0x1021)&0xFFFF : (c<<1)&0xFFFF; } return c.toString(16).toUpperCase().padStart(4,'0'); }
 const tlv = (id,v) => id + String(v.length).padStart(2,'0') + v;
@@ -554,7 +640,11 @@ function demoApi(action, d){
   const keep=()=>{ try{localStorage.setItem(K,JSON.stringify(s))}catch(e){} };
   return new Promise(res=>setTimeout(()=>{
     if (action==='abrir') res({ok:true, nome:'Maria', ensaio:'Ensaio Gestante', estudio:'Jess Ferreira Fotografia', pacote:20, preco:28, pacotesExtras:[{qtd:10,valor:144},{qtd:20,valor:256}], precoTodas:320,
-      fotos:Array.from({length:120},(_,i)=>({nome:`IMG_${String(i+1).padStart(4,'0')}.jpg`, src:demoFoto(i)})), ...s});
+      fotos:Array.from({length:120},(_,i)=>({nome:`IMG_${String(i+1).padStart(4,'0')}.jpg`, src:demoFoto(i)})), ...s,
+      // na demonstração, as "fotos prontas" aparecem depois que a seleção é enviada
+      entrega: s.envios>0 ? s.travadas.map(n=>{ const i=parseInt(n.slice(4),10)-1; return {nome:n, src:demoFoto(i)}; }) : [],
+      entregaPasta: '#'});
+    if (action==='baixou') res({ok:true});
     if (action==='salvar'){ s.rascunho=d.rascunho; s.comentarios=d.comentarios; keep(); res({ok:true}); }
     if (action==='enviar'){
       const antes=s.travadas.length; s.travadas=s.travadas.concat(d.novas).sort(); s.rascunho=s.travadas.slice(); s.comentarios=d.comentarios; s.envios++;
