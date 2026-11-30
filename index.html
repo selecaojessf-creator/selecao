@@ -177,7 +177,6 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
       <p class="ent-dica" id="entDica"></p>
     </div>
     <div class="grid" id="gridEnt"></div>
-    <div class="trocar"><button id="verSel">Ver minha seleção</button></div>
   </div>
 
   <div id="selView">
@@ -554,7 +553,6 @@ function setupEntrega(){
   modo('ent');
 }
 $('btnZip').addEventListener('click', registrar);
-$('verSel').onclick = () => { modo('sel'); render(); };
 $('verEnt').onclick = () => modo('ent');
 $('gridEnt').addEventListener('click', e=>{
   if (e.target.closest('.down')) { registrar(); return; }
