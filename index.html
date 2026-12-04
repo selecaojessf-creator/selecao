@@ -27,6 +27,7 @@ button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
 input,textarea{font:inherit}
 h1,h2,.serif{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600}
 img{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
+#lb2Img{-webkit-touch-callout:default}  /* fotos prontas: tocar e segurar salva */
 .hidden{display:none!important}
 
 /* login */
@@ -140,7 +141,7 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 @keyframes s{to{transform:rotate(360deg)}}
 </style>
 </head>
-<body oncontextmenu="return false">
+<body oncontextmenu="return !!event.target.closest('#lb2')">
 
 <div class="demo-flag hidden" id="demoFlag">Modo demonstração — fotos de exemplo</div>
 
@@ -209,8 +210,9 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
     <button class="nav next" id="lb2Next" aria-label="Próxima">›</button>
   </div>
   <div class="bottom">
+    <button class="fav hidden" id="lb2Share">⬇︎ Salvar na galeria</button>
     <a class="fav" id="lb2Down" target="_blank" rel="noopener">⬇︎ Baixar esta foto</a>
-    <p class="ent-dica" style="color:#a99d94;margin:0">No celular, se a foto abrir em vez de baixar, toque nela e segure para salvar.</p>
+    <p class="ent-dica" style="color:#a99d94;margin:0" id="lb2Dica">Dica: você também pode tocar e segurar a foto para salvar.</p>
   </div>
 </div>
 
@@ -572,11 +574,46 @@ function pintarEnt(){
   lb2Img.src = thumb(f,1600);
   $('lb2Name').textContent = `${rotulo(f.nome)} · ${entCur+1} de ${ent.length}`;
   $('lb2Down').href = baixarUrl(f);
+  carregarAlta(f, entCur);
 }
+// Foto em alta qualidade: troca a prévia pela original (assim "tocar e segurar" salva a foto boa)
+// e deixa o arquivo pronto para o botão "Salvar na galeria".
+const CELULAR = matchMedia('(pointer:coarse)').matches;
+let altaUrl = null, altaArq = null, altaCtrl = null;
+function carregarAlta(f, idx){
+  if (altaCtrl) altaCtrl.abort();
+  altaArq = null;
+  if (!f.id) return;
+  const ctrl = altaCtrl = new AbortController();
+  fetch(`https://lh3.googleusercontent.com/d/${f.id}=s0`, {signal: ctrl.signal})
+    .then(r => { if (!r.ok) throw 0; return r.blob(); })
+    .then(b => {
+      if (ctrl !== altaCtrl || idx !== entCur) return;
+      if (altaUrl) URL.revokeObjectURL(altaUrl);
+      altaUrl = URL.createObjectURL(b);
+      lb2Img.dataset.alt = '';
+      lb2Img.src = altaUrl;
+      altaArq = new File([b], f.nome || ('foto-' + (idx+1) + '.jpg'), {type: b.type || 'image/jpeg'});
+    }).catch(()=>{});
+}
+function podeCompartilhar(){
+  try { return CELULAR && !!navigator.canShare && navigator.canShare({files:[new File([''], 'a.jpg', {type:'image/jpeg'})]}); } catch(e){ return false; }
+}
+if (podeCompartilhar()) {
+  $('lb2Share').classList.remove('hidden');
+  $('lb2Down').textContent = 'Baixar como arquivo';
+  $('lb2Down').style.cssText = 'background:none;color:#fff;border:1px solid rgba(255,255,255,.3);padding:10px';
+}
+$('lb2Share').onclick = async () => {
+  if (!altaArq) { toast('Carregando a foto em alta qualidade… tente de novo em instantes.'); return; }
+  registrar();
+  try { await navigator.share({files:[altaArq]}); }
+  catch(e){ if (e && e.name !== 'AbortError') location.href = $('lb2Down').href; }
+};
 const passoEnt = d => { entCur = (entCur + d + ent.length) % ent.length; pintarEnt(); };
 $('lb2Prev').onclick = () => passoEnt(-1);
 $('lb2Next').onclick = () => passoEnt(1);
-$('lb2Close').onclick = () => lb2.classList.remove('open');
+$('lb2Close').onclick = () => { lb2.classList.remove('open'); if (altaCtrl) altaCtrl.abort(); };
 $('lb2Down').addEventListener('click', registrar);
 let tx2 = null;
 lb2.addEventListener('touchstart', e=>{ tx2 = e.touches[0].clientX }, {passive:true});
