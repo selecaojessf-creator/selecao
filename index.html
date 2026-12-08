@@ -168,8 +168,8 @@ body.mosaico #app>header,body.mosaico .ent-top,body.mosaico #gridEnt{display:non
 <section class="login" id="login">
   <form class="box" id="loginForm">
     <div class="studio">Jess Ferreira Fotografia</div>
-    <h1>Seleção de fotos</h1>
-    <p>Digite a senha que você recebeu para ver suas fotos.</p>
+    <h1 id="lTitulo" style="transition:opacity .3s">Suas fotos</h1>
+    <p id="lSub">Digite a senha que você recebeu para ver suas fotos.</p>
     <input class="field hidden" id="fCod" placeholder="Código da galeria" autocomplete="off" autocapitalize="none">
     <input class="field" id="fSenha" placeholder="Senha" inputmode="numeric" autocomplete="off">
     <div class="err" id="loginErr"></div>
@@ -329,6 +329,18 @@ const dicaSobra = p => p.sobra>0 ? ` — escolha mais ${p.sobra} sem pagar nada 
 // ================= entrar =================
 function show(id){ ['login','loading','app'].forEach(s=>$(s).classList.toggle('hidden', s!==id)); }
 if (!CODIGO && !DEMO) $('fCod').classList.remove('hidden');
+// Mostra o nome da galeria na tela da senha
+if (CODIGO && !DEMO) {
+  $('lTitulo').style.opacity = 0;
+  const mostra = () => { $('lTitulo').style.opacity = 1; };
+  const tt = setTimeout(mostra, 4000);
+  api('titulo').then(t => {
+    const ens = (t.ensaio || '').trim(), nome = (t.nome || '').trim();
+    $('lTitulo').textContent = ens || nome || 'Suas fotos';
+    if (ens && nome) $('lSub').textContent = `Galeria de ${nome}. Digite a senha que você recebeu para ver as fotos.`;
+    document.title = (ens || nome || 'Suas fotos') + ' · Jess Ferreira Fotografia';
+  }).catch(()=>{}).finally(()=>{ clearTimeout(tt); mostra(); });
+}
 if (DEMO){ $('demoFlag').classList.remove('hidden'); if(!CODIGO) CODIGO='demo'; }
 
 try { SENHA = sessionStorage.getItem('senha_'+CODIGO) || ''; } catch(e){}
