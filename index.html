@@ -83,6 +83,25 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
 .lb a.fav{text-decoration:none}
 .saved{font-size:12px;color:var(--soft);text-align:center;height:16px;margin-bottom:6px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 4px;max-width:1100px;margin:0 auto}
+/* galeria "mosaico": capa grande + fotos lado a lado preenchendo a tela */
+body.mosaico #app>header,body.mosaico .ent-top,body.mosaico #gridEnt{display:none}
+.hero{position:relative;height:78vh;min-height:420px;max-height:900px;background:#2b2522 center/cover no-repeat;display:flex;align-items:flex-end;justify-content:center;color:#fff;text-align:center}
+.hero::before{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.05) 40%,rgba(0,0,0,.55))}
+.hero-txt{position:relative;padding:0 20px 64px}
+.hero-txt h2{font-size:46px;font-weight:500;margin:0 0 6px;letter-spacing:.02em}
+.hero-txt p{margin:0;font-size:13px;letter-spacing:.35em;text-transform:uppercase;opacity:.92}
+.hero-seta{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);color:#fff;font-size:26px;opacity:.8;line-height:1}
+.mbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 16px 14px;max-width:1400px;margin:0 auto}
+.mbrand{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--soft)}
+.mzip{background:var(--ink);color:#fff;text-decoration:none;font-size:13px;font-weight:600;padding:10px 14px;border-radius:999px;white-space:nowrap}
+.mdica{font-size:12px;color:var(--soft);text-align:center;margin:-4px 16px 12px}
+.mos{display:flex;flex-wrap:wrap;gap:4px;padding:0 4px 40px;max-width:1600px;margin:0 auto;--h:140px}
+@media(min-width:700px){.mos{--h:260px;gap:6px;padding:0 6px 60px}}
+.mos::after{content:'';flex-grow:999999}
+.mos .t{position:relative;flex-grow:var(--r,.67);flex-basis:calc(var(--h) * var(--r,.67));background:#ece6df;overflow:hidden;cursor:pointer}
+.mos .t i{display:block;padding-bottom:calc(100% / var(--r,.67))}
+.mos .t img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}
+.mos .t img.ok{opacity:1}
 @media(min-width:700px){.grid{grid-template-columns:repeat(5,1fr);gap:8px;padding:0 16px}}
 .ph{position:relative;aspect-ratio:2/3;border-radius:6px;overflow:hidden;background:#ece6df}
 .ph img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .3s}
@@ -178,6 +197,15 @@ a.btn{display:inline-block;text-decoration:none;text-align:center}
       <p class="ent-dica" id="entDica"></p>
     </div>
     <div class="grid" id="gridEnt"></div>
+    <div id="mosaico" class="hidden">
+      <div class="hero" id="mHero">
+        <div class="hero-txt"><h2 class="serif" id="mNome"></h2><p id="mEnsaio"></p></div>
+        <button class="hero-seta" id="mSeta" aria-label="Ver fotos">⌄</button>
+      </div>
+      <div class="mbar"><span class="mbrand" id="mBrand">Jess Ferreira Fotografia</span><a class="mzip" id="mZip" target="_blank" rel="noopener">⬇︎ Baixar todas</a></div>
+      <p class="mdica">Toque em uma foto para ver grande e salvar.</p>
+      <div class="mos" id="mGrid"></div>
+    </div>
   </div>
 
   <div id="selView">
@@ -558,7 +586,29 @@ function setupEntrega(){
       <a class="down" href="${baixarUrl(f)}" target="_blank" rel="noopener" aria-label="Baixar foto">⬇︎</a>
     </div>`).join('');
   modo('ent');
+  if (G.galeria === 'mosaico') montarMosaico();
 }
+function montarMosaico(){
+  document.body.classList.add('mosaico');
+  $('mosaico').classList.remove('hidden');
+  const capa = ent.find(f => /capa/i.test(f.nome || '')) || ent[0];
+  const fundo = new Image();
+  fundo.onload = () => { $('mHero').style.backgroundImage = `url("${fundo.src}")`; };
+  fundo.onerror = () => { if (capa.id && !fundo.dataset.t) { fundo.dataset.t = 1; fundo.src = thumbAlt(capa, 2000); } };
+  fundo.src = thumb(capa, 2000);
+  $('mNome').textContent = G.nome || '';
+  $('mEnsaio').textContent = G.ensaio || '';
+  $('mBrand').textContent = G.estudio || 'Jess Ferreira Fotografia';
+  $('mZip').href = $('btnZip').href;
+  document.title = `${G.nome}${G.ensaio ? ' · ' + G.ensaio : ''}`;
+  $('mGrid').innerHTML = ent.map((f,i)=>`<div class="t" data-e="${i}"><i></i>
+      <img src="${thumb(f,800)}" data-alt="${f.id?thumbAlt(f,800):''}" alt="" decoding="async"
+        onload="this.classList.add('ok');this.parentNode.style.setProperty('--r',(this.naturalWidth/this.naturalHeight).toFixed(3))"
+        onerror="if(this.dataset.alt){this.src=this.dataset.alt;this.dataset.alt=''}"></div>`).join('');
+}
+$('mGrid').addEventListener('click', e=>{ const t = e.target.closest('.t'); if (t) abrirEnt(+t.dataset.e); });
+$('mZip').addEventListener('click', registrar);
+$('mSeta').onclick = () => $('mGrid').scrollIntoView({behavior:'smooth'});
 $('btnZip').addEventListener('click', registrar);
 $('verEnt').onclick = () => modo('ent');
 $('gridEnt').addEventListener('click', e=>{
